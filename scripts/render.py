@@ -131,24 +131,18 @@ def load_font(text: str, size: int) -> tuple[ImageFont.FreeTypeFont, bool]:
     return ImageFont.load_default(), False
 
 
-def cover_crop_image(img: Image.Image, target_w: int, target_h: int, focus: tuple[float, float]) -> Image.Image:
+def cover_crop_image(
+    img: Image.Image, target_w: int, target_h: int, focus: tuple[float, float], zoom: float = 1.0
+) -> Image.Image:
     src_w, src_h = img.size
-    src_ar = src_w / max(1, src_h)
-    dst_ar = target_w / max(1, target_h)
     fx = float(np.clip(focus[0], 0.0, 1.0))
     fy = float(np.clip(focus[1], 0.0, 1.0))
-    if src_ar > dst_ar:
-        crop_h = src_h
-        crop_w = max(1, int(round(src_h * dst_ar)))
-        cx = int(round(fx * src_w))
-        x0 = max(0, min(src_w - crop_w, cx - crop_w // 2))
-        y0 = 0
-    else:
-        crop_w = src_w
-        crop_h = max(1, int(round(src_w / dst_ar)))
-        cy = int(round(fy * src_h))
-        y0 = max(0, min(src_h - crop_h, cy - crop_h // 2))
-        x0 = 0
+    zm = max(1.0, float(zoom))
+    scale = max(target_w / max(1, src_w), target_h / max(1, src_h)) * zm
+    crop_w = max(1, min(src_w, int(round(target_w / scale))))
+    crop_h = max(1, min(src_h, int(round(target_h / scale))))
+    x0 = int(round(np.clip(fx * src_w - crop_w * 0.5, 0.0, max(0.0, src_w - crop_w))))
+    y0 = int(round(np.clip(fy * src_h - crop_h * 0.5, 0.0, max(0.0, src_h - crop_h))))
     return img.crop((x0, y0, x0 + crop_w, y0 + crop_h)).resize((target_w, target_h), Image.Resampling.LANCZOS)
 
 
@@ -560,20 +554,29 @@ def run_render(cfg: dict[str, Any], out_dir: Path) -> dict[str, Any]:
                 if isinstance(f, (list, tuple)) and len(f) >= 2:
                     user_focuses.append((float(f[0]), float(f[1])))
 
-    # Prepare 12 oversampled monthly photos (graceful 1..N cycling with varied crop focus)
+    # Prepare 12 oversampled monthly photos (graceful 1..N support:
+    # - 12 photos: exact 1-to-1 monthly mapping
+    # - <12 photos: cycles smoothly with varied focus & subtle zoom shift so repeats feel distinct
+    # - >12 photos: samples evenly from first to last photo so the entire sequence spans 12 months)
     os_w = int(round(CANVAS_W * 1.07))
     os_h = int(round(CANVAS_H * 1.07))
     month_photos: list[Image.Image] = []
+    n_src = len(src_images)
     for m in range(MONTHS):
-        src_idx = m % len(src_images)
-        cycle_num = m // len(src_images)
+        if n_src > MONTHS:
+            src_idx = int(round(m * (n_src - 1) / float(MONTHS - 1)))
+            cycle_num = 0
+        else:
+            src_idx = m % n_src
+            cycle_num = m // n_src
         if m < len(user_focuses):
             foc = user_focuses[m]
         elif cycle_num == 0 and src_idx < len(user_focuses):
             foc = user_focuses[src_idx]
         else:
             foc = VARIED_FOCUSES[m % len(VARIED_FOCUSES)]
-        img_crop = cover_crop_image(src_images[src_idx], os_w, os_h, foc)
+        zm = 1.0 + 0.14 * min(cycle_num, 2)
+        img_crop = cover_crop_image(src_images[src_idx], os_w, os_h, foc, zoom=zm)
         img_crop = ImageEnhance.Contrast(img_crop).enhance(1.03)
         month_photos.append(img_crop)
 
