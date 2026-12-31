@@ -15,7 +15,7 @@
 | 字段 | 类型 | 必填 | 默认值 | 说明 |
 | :--- | :--- | :--- | :--- | :--- |
 | `photos` | `string[]` | 是 | — | 1～N 张图片的工作区相对路径（兼容单张 `photo` 字符串），自动适配 12 个月刻度。 |
-| `signature` | `string` | 否 | `"Twelve Months With You"` | 底部手写签名（亦兼容 `text` 字符串或单元素数组），支持中英文。 |
+| `signature` | `string` | 否 | `"Twelve Months With You"` | 底部手写签名（默认纯英文，仅用户明确要求时支持中文兜底，亦兼容 `text` 字符串或单元素数组）。 |
 | `tint_alpha` | `number` | 否 | `0.12` | 底图轻度保护暗化与柔暗角强度（范围 `0.0..0.40`），亮图可调高至 `0.18～0.24` 增强乳白线条对比。 |
 | `dial_color` | `string` | 否 | `"#fffdf3"` | 手绘表盘、数字、指针、小狗主体与签名乳白色。 |
 | `accent_color` | `string` | 否 | `"#f383ed"` | 中心轴心圆点与小狗腮红点缀色。 |
@@ -34,7 +34,7 @@
 ## 4. CLI 调用与 stdout 返回
 
 ```text
-python3 '<包路径>/scripts/render.py' --out 'work_pet_clock' --config-json '{"photos":["inputs/m1.jpg","inputs/m2.jpg"],"signature":"和你的十二个月"}'
+python3 '<包路径>/scripts/render.py' --out 'work_pet_clock' --config-json '{"photos":["inputs/m1.jpg","inputs/m2.jpg"],"signature":"Little Days With You"}'
 ```
 
 成功时 `stdout` 输出单行 JSON：
@@ -46,4 +46,4 @@ python3 '<包路径>/scripts/render.py' --out 'work_pet_clock' --config-json '{"
 - `MISSING_PHOTOS` / `FILE_NOT_FOUND` / `INVALID_PHOTO` / `REMOTE_URL_FORBIDDEN`：核对照片投放与工作区相对路径。
 - `INVALID_JSON` / `INVALID_CONFIG`：核对 `--config-json` 合法 JSON 语法。
 - `FFMPEG_NOT_FOUND` / `FFMPEG_ENCODE_FAILED`：确认沙箱 `ffmpeg` 与可选音频文件格式有效。
-- 随包字体 `assets/fonts/IndieFlower-Regular.ttf`、`assets/fonts/ZCOOLKuaiLe-Regular.ttf` 均采用 SIL Open Font License 1.1（完整协议见 `assets/fonts/OFL.txt`）。
+- 随包字体 `assets/fonts/IndieFlower-Regular.ttf`（英文手写主字体）与 `assets/fonts/ZCOOLKuaiLe-Regular.ttf`（仅在用户明确指定中文文案时的字形兜底）均采用 SIL Open Font License 1.1（完整协议见 `assets/fonts/OFL.txt`）。
